@@ -1,0 +1,65 @@
+﻿@page "/projects"
+@rendermode InteractiveServer
+@inject IDbContextFactory<PortfolioDbContext> DbFactory
+@using DevPortfolio.Data
+@using DevPortfolio.Models
+
+<PageTitle>Projects</PageTitle>
+
+<h1>Projects</h1>
+
+@if (projects is null)
+{
+    <p><em>Loading...</em></p>
+}
+else if (projects.Count == 0)
+{
+    <p>Nothing published yet — check back soon.</p>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 g-4">
+        @foreach (var p in projects)
+        {
+            <div class="col">
+                <div class="card h-100">
+                    @if (!string.IsNullOrWhiteSpace(p.ImageUrl))
+                    {
+                        <img src="@p.ImageUrl" class="card-img-top" alt="@p.Title" />
+                    }
+                    <div class="card-body">
+                        <h5 class="card-title">@p.Title</h5>
+                        <p class="card-text">@p.Description</p>
+                        @if (!string.IsNullOrWhiteSpace(p.Tags))
+                        {
+                            <p class="text-muted small">@p.Tags</p>
+                        }
+                        <div class="d-flex gap-2">
+                            @if (!string.IsNullOrWhiteSpace(p.RepoUrl))
+                            {
+                                <a class="btn btn-outline-secondary btn-sm" href="@p.RepoUrl" target="_blank">Code</a>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(p.LiveUrl))
+                            {
+                                <a class="btn btn-primary btn-sm" href="@p.LiveUrl" target="_blank">Live</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<Project>? projects;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        projects = await db.Projects
+            .OrderBy(p => p.DisplayOrder)
+            .ThenByDescending(p => p.CreatedAt)
+            .ToListAsync();
+    }
+}
