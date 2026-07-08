@@ -1,0 +1,90 @@
+﻿@page "/admin/projects"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IDbContextFactory<PortfolioDbContext> DbFactory
+@using DevPortfolio.Data
+@using DevPortfolio.Models
+
+<PageTitle>Manage Projects</PageTitle>
+
+<h1>Manage Projects</h1>
+
+<form class="row g-2 mb-4" @onsubmit="AddOrUpdate">
+    <div class="col-md-3"><input class="form-control" placeholder="Title" @bind="editing.Title" required /></div>
+    <div class="col-md-4"><input class="form-control" placeholder="Description" @bind="editing.Description" /></div>
+    <div class="col-md-2"><input class="form-control" placeholder="Repo URL" @bind="editing.RepoUrl" /></div>
+    <div class="col-md-2"><input class="form-control" placeholder="Live URL" @bind="editing.LiveUrl" /></div>
+    <div class="col-md-1"><button class="btn btn-primary w-100" type="submit">@(editing.Id == 0 ? "Add" : "Save")</button></div>
+</form>
+
+@if (projects is not null)
+{
+    <table class="table">
+        <thead><tr><th>Title</th><th>Repo</th><th>Live</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var p in projects)
+            {
+                <tr>
+                    <td>@p.Title</td>
+                    <td>@p.RepoUrl</td>
+                    <td>@p.LiveUrl</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => Edit(p)">Edit</button>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => Delete(p.Id)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<form method="post" action="/logout"><AntiforgeryToken /><button class="btn btn-link" type="submit">Log out</button></form>
+
+@code {
+    private List<Project>? projects;
+    private Project editing = new();
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        projects = await db.Projects.OrderBy(p => p.DisplayOrder).ToListAsync();
+    }
+
+    private async Task AddOrUpdate()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (editing.Id == 0)
+            db.Projects.Add(editing);
+        else
+            db.Projects.Update(editing);
+        await db.SaveChangesAsync();
+        editing = new();
+        await Load();
+    }
+
+    private void Edit(Project p) => editing = new Project
+    {
+        Id = p.Id,
+        Title = p.Title,
+        Description = p.Description,
+        ImageUrl = p.ImageUrl,
+        RepoUrl = p.RepoUrl,
+        LiveUrl = p.LiveUrl,
+        Tags = p.Tags,
+        DisplayOrder = p.DisplayOrder
+    };
+
+    private async Task Delete(int id)
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var entity = await db.Projects.FindAsync(id);
+        if (entity is not null)
+        {
+            db.Projects.Remove(entity);
+            await db.SaveChangesAsync();
+        }
+        await Load();
+    }
+}
